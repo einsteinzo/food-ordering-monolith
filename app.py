@@ -166,6 +166,17 @@ def create_app(db_path=None):
             """
         )
 
+        # Update the existing restaurant name
+        db.execute(
+            """
+            UPDATE restaurants
+            SET name = ?
+            WHERE cuisine = 'Italian'
+            AND name != ?
+            """,
+            ("Karunya Food Court", "Karunya Food Court"),
+        )
+
         if seed_if_empty:
             user_count = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             if user_count == 0:
@@ -200,7 +211,7 @@ def create_app(db_path=None):
         }
 
         restaurants_seed = [
-            (user_by_email["mario@quickbite.demo"], "Napoli Brick Oven", "Hand-stretched sourdough Neapolitan pizzas and fresh homemade pasta baked over oak wood.", "Italian", "14 Little Italy Way, Downtown", "+1 555-1100", 4.8, 25, 2.49, 12.0, 1, 1, now),
+            (user_by_email["mario@quickbite.demo"], "Karunya Food Court", "Hand-stretched sourdough Neapolitan pizzas and fresh homemade pasta baked over oak wood.", "Italian", "14 Little Italy Way, Downtown", "+1 555-1100", 4.8, 25, 2.49, 12.0, 1, 1, now),
             (user_by_email["mario@quickbite.demo"], "Saffron & Tandoor", "Slow-simmered curries, smoky tandoori platters, and warm garlic naan straight from the clay oven.", "Indian", "219 Spice Row, Midtown", "+1 555-1200", 4.7, 35, 2.99, 15.0, 1, 1, now),
             (user_by_email["kenji@quickbite.demo"], "Sakura Ramen Bar", "18-hour tonkotsu broths, hand-folded gyoza, and crisp matcha desserts.", "Japanese", "88 Market Plaza, Eastside", "+1 555-1300", 4.9, 30, 1.99, 12.0, 1, 1, now),
             (user_by_email["kenji@quickbite.demo"], "Smash & Crackle Burgers", "Double-seared dry-aged smash burgers, truffle fries, and house-spun shakes.", "Burgers", "502 Broadway, Westside", "+1 555-1400", 4.6, 20, 1.49, 10.0, 1, 1, now),
@@ -219,11 +230,11 @@ def create_app(db_path=None):
         }
 
         menu_seed = [
-            (rest_by_name["Napoli Brick Oven"]["id"], "Margherita Classica", "San Marzano tomato, fior di latte mozzarella, fresh basil, EVOO", 14.50, "Mains", 1, 1, now),
-            (rest_by_name["Napoli Brick Oven"]["id"], "Diavola Pepperoni", "Crisp cup pepperoni, calabrian chili honey, smoked provolone", 16.90, "Mains", 0, 1, now),
-            (rest_by_name["Napoli Brick Oven"]["id"], "Truffle Mushroom Tagliatelle", "Wild cremini, aged parmigiano, black truffle butter", 17.50, "Mains", 1, 1, now),
-            (rest_by_name["Napoli Brick Oven"]["id"], "Garlic Rosemary Focaccia", "Whipped ricotta dip and sea salt flakes", 7.50, "Starters", 1, 1, now),
-            (rest_by_name["Napoli Brick Oven"]["id"], "Classic Tiramisu", "Espresso-soaked ladyfingers and mascarpone cream", 8.00, "Desserts", 1, 1, now),
+            (rest_by_name["Karunya Food Court"]["id"], "Margherita Classica", "San Marzano tomato, fior di latte mozzarella, fresh basil, EVOO", 14.50, "Mains", 1, 1, now),
+            (rest_by_name["Karunya Food Court"]["id"], "Diavola Pepperoni", "Crisp cup pepperoni, calabrian chili honey, smoked provolone", 16.90, "Mains", 0, 1, now),
+            (rest_by_name["Karunya Food Court"]["id"], "Truffle Mushroom Tagliatelle", "Wild cremini, aged parmigiano, black truffle butter", 17.50, "Mains", 1, 1, now),
+            (rest_by_name["Karunya Food Court"]["id"], "Garlic Rosemary Focaccia", "Whipped ricotta dip and sea salt flakes", 7.50, "Starters", 1, 1, now),
+            (rest_by_name["Karunya Food Court"]["id"], "Classic Tiramisu", "Espresso-soaked ladyfingers and mascarpone cream", 8.00, "Desserts", 1, 1, now),
 
             (rest_by_name["Saffron & Tandoor"]["id"], "Butter Chicken Masala", "Charred chicken tikka in velvety tomato-fenugreek gravy", 16.50, "Mains", 0, 1, now),
             (rest_by_name["Saffron & Tandoor"]["id"], "Paneer Tikka Makhani", "Cottage cheese cubes simmered in spiced cashew-tomato sauce", 15.00, "Mains", 1, 1, now),
@@ -324,7 +335,7 @@ def create_app(db_path=None):
         insert_seed_order(
             "QB-1001",
             "alice@quickbite.demo",
-            "Napoli Brick Oven",
+            "Karunya Food Court",
             "rider1@quickbite.demo",
             [("Margherita Classica", 1), ("Garlic Rosemary Focaccia", 1)],
             "42 Maple Street, Apt 4B, Downtown",
