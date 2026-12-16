@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Admin Console — QuickBite{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Admin Console</h1>
+    <p class="page-subtitle">Monitor platform health, manage users and restaurants, and oversee all deliveries.</p>
+  </div>
+  <a href="{{ url_for('admin_dashboard_view') }}" class="btn btn-secondary btn-sm">Refresh Data</a>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Users</div>
+    <div class="kpi-value">{{ summary.total_users }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Restaurants (Open)</div>
+    <div class="kpi-value">{{ summary.total_restaurants }} ({{ summary.open_restaurants }})</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Orders (Active)</div>
+    <div class="kpi-value">{{ summary.total_orders }} ({{ summary.active_orders }})</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Gross Order Volume</div>
+    <div class="kpi-value">${{ "%.2f"|format(summary.gross_revenue) }}</div>
+  </div>
+</div>
+
+<div class="split-layout" style="margin-bottom:24px;">
+  <div class="card card-pad">
+    <h3 style="margin-top:0;">Top Restaurants by Revenue</h3>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Restaurant</th>
+            <th>Cuisine</th>
+            <th>Orders</th>
+            <th>Revenue</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in top_restaurants %}
+          <tr>
+            <td><strong>{{ r.name }}</strong></td>
+            <td>{{ r.cuisine }}</td>
+            <td>{{ r.orders_count }}</td>
+            <td>${{ "%.2f"|format(r.revenue) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card card-pad">
+    <h3 style="margin-top:0;">Platform Reports</h3>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:0.92rem;">
+      <div>
+        <strong>Users by Role:</strong>
+        Customers {{ summary.users_by_role.customer }} &bull;
+        Restaurants {{ summary.users_by_role.restaurant }} &bull;
+        Delivery {{ summary.users_by_role.delivery }} &bull;
+        Admins {{ summary.users_by_role.admin }}
+      </div>
+      <div>
+        <strong>Payment Split:</strong> Online {{ summary.online_count }} &bull; COD {{ summary.cod_count }}
+      </div>
+      <div>
+        <strong>Delivered Revenue:</strong> ${{ "%.2f"|format(summary.delivered_revenue) }}
+      </div>
+      <div style="margin-top:6px;">
+        <strong>Orders by Status</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          {% for st, cnt in summary.orders_by_status.items() %}
+          <span class="badge badge-neutral">{{ st.replace('_', ' ') }}: {{ cnt }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card card-pad" style="margin-bottom:24px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+    <h3 style="margin:0;">Users ({{ users|length }})</h3>
+    <form method="get" action="{{ url_for('admin_dashboard_view') }}" style="display:flex;gap:8px;">
+      <input class="input" style="width:240px;" name="user_q" value="{{ user_q }}" placeholder="Search users by name or email..." />
+      <input type="hidden" name="order_status" value="{{ order_status }}" />
+      <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><strong>{{ u.name }}</strong></td>
+          <td>{{ u.email }}</td>
+          <td><span class="badge badge-neutral">{{ u.role }}</span></td>
+          <td>
+            <span class="badge {{ 'badge-success' if u.is_active else 'badge-danger' }}">
+              {{ 'Active' if u.is_active else 'Deactivated' }}
+            </span>
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('admin_toggle_user_view', user_id=u.id) }}" class="inline-form">
+              <button type="submit" class="btn btn-secondary btn-sm">
+                {{ 'Deactivate' if u.is_active else 'Activate' }}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card card-pad" style="margin-bottom:24px;">
+  <h3 style="margin-top:0;">Restaurants ({{ restaurants|length }})</h3>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Restaurant</th>
+          <th>Owner</th>
+          <th>Cuisine</th>
+          <th>Store</th>
+          <th>Approval</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in restaurants %}
+        <tr>
+          <td><strong>{{ r.name }}</strong></td>
+          <td>{{ r.owner_name }}</td>
+          <td>{{ r.cuisine }}</td>
+          <td>
+            <span class="badge {{ 'badge-success' if r.is_open else 'badge-neutral' }}">
+              {{ 'Open' if r.is_open else 'Closed' }}
+            </span>
+          </td>
+          <td>
+            <span class="badge {{ 'badge-success' if r.is_approved else 'badge-danger' }}">
+              {{ 'Approved' if r.is_approved else 'Suspended' }}
+            </span>
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('admin_toggle_restaurant_view', restaurant_id=r.id) }}" class="inline-form">
+              <button type="submit" class="btn btn-secondary btn-sm">
+                {{ 'Suspend' if r.is_approved else 'Approve' }}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card card-pad">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+    <h3 style="margin:0;">All Orders ({{ orders|length }})</h3>
+    <form method="get" action="{{ url_for('admin_dashboard_view') }}">
+      <input type="hidden" name="user_q" value="{{ user_q }}" />
+      <select name="order_status" class="select select-inline" onchange="this.form.submit()">
+        <option value="all" {% if order_status == 'all' %}selected{% endif %}>All Statuses</option>
+        {% for st in all_statuses %}
+        <option value="{{ st }}" {% if order_status == st %}selected{% endif %}>{{ st.replace('_', ' ')|title }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Customer</th>
+          <th>Restaurant</th>
+          <th>Courier</th>
+          <th>Payment</th>
+          <th>Status</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr>
+          <td><strong>{{ o.order_number }}</strong></td>
+          <td>{{ o.customer_name }}</td>
+          <td>{{ o.restaurant_name }}</td>
+          <td>{{ o.rider_name or 'Unassigned' }}</td>
+          <td>
+            <span class="badge {{ 'badge-success' if o.payment_status == 'paid' else 'badge-neutral' if o.payment_status == 'refunded' else 'badge-warning' }}">
+              {{ 'Online' if o.payment_method == 'online' else 'COD' }} &bull; {{ o.payment_status|upper }}
+            </span>
+          </td>
+          <td>
+            <span class="badge {{ 'badge-success' if o.status == 'delivered' else 'badge-danger' if o.status == 'rejected' else 'badge-neutral' if o.status == 'cancelled' else 'badge-warning' if o.status in ['preparing', 'ready_for_pickup'] else 'badge-info' }}">
+              {{ o.status.replace('_', ' ')|title }}
+            </span>
+          </td>
+          <td><strong>${{ "%.2f"|format(o.total_amount) }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

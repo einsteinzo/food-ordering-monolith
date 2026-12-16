@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}QuickBite — Browse Local Restaurants{% endblock %}
+
+{% block content %}
+{% if current_user and current_user.role in ['restaurant', 'delivery', 'admin'] %}
+<div class="alert alert-info" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+  <span>Signed in as <strong>{{ current_user.name }}</strong> ({{ current_user.role }}).</span>
+  {% if current_user.role == 'restaurant' %}
+  <a href="{{ url_for('restaurant_dashboard_view') }}" class="btn btn-primary btn-sm">Open Restaurant Studio</a>
+  {% elif current_user.role == 'delivery' %}
+  <a href="{{ url_for('delivery_dashboard_view') }}" class="btn btn-primary btn-sm">Open Delivery Hub</a>
+  {% else %}
+  <a href="{{ url_for('admin_dashboard_view') }}" class="btn btn-primary btn-sm">Open Admin Console</a>
+  {% endif %}
+</div>
+{% endif %}
+
+<section class="hero">
+  <div>
+    <h1>Local flavors delivered hot, fast, and tracked live.</h1>
+    <p>
+      Compare menus across neighborhood kitchens, customize your cart, pay online or with cash on
+      delivery, and watch your order move from oven to doorstep.
+    </p>
+    <form class="hero-search" method="get" action="{{ url_for('home_view') }}">
+      <input
+        type="text"
+        name="q"
+        value="{{ q }}"
+        placeholder="Search restaurants or cuisines (e.g. Pizza, Ramen, Indian)..."
+      />
+      {% if selected_cuisine != 'All' %}
+      <input type="hidden" name="cuisine" value="{{ selected_cuisine }}" />
+      {% endif %}
+      {% if open_only %}
+      <input type="hidden" name="open_only" value="1" />
+      {% endif %}
+      <input type="hidden" name="sort" value="{{ sort }}" />
+      <button type="submit" class="btn btn-primary">Search</button>
+    </form>
+  </div>
+
+  <div class="hero-stats">
+    <div class="hero-stat-card">
+      <strong>{{ restaurants|length }} Kitchens</strong>
+      <span>Curated local menus</span>
+    </div>
+    <div class="hero-stat-card">
+      <strong>25–35 min</strong>
+      <span>Average hot delivery</span>
+    </div>
+    <div class="hero-stat-card">
+      <strong>Online &amp; COD</strong>
+      <span>Flexible checkout options</span>
+    </div>
+    <div class="hero-stat-card">
+      <strong>Live Status</strong>
+      <span>Kitchen to doorstep tracking</span>
+    </div>
+  </div>
+</section>
+
+<div class="filter-bar">
+  <div class="chip-row">
+    <a
+      href="{{ url_for('home_view', q=q, cuisine='All', open_only='1' if open_only else '', sort=sort) }}"
+      class="chip {% if selected_cuisine == 'All' %}active{% endif %}"
+    >
+      All
+    </a>
+    {% for c in cuisines %}
+    <a
+      href="{{ url_for('home_view', q=q, cuisine=c, open_only='1' if open_only else '', sort=sort) }}"
+      class="chip {% if selected_cuisine|lower == c|lower %}active{% endif %}"
+    >
+      {{ c }}
+    </a>
+    {% endfor %}
+  </div>
+
+  <form method="get" action="{{ url_for('home_view') }}" class="controls-row">
+    <input type="hidden" name="q" value="{{ q }}" />
+    <input type="hidden" name="cuisine" value="{{ selected_cuisine }}" />
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.9rem;font-weight:600;cursor:pointer;">
+      <input
+        type="checkbox"
+        name="open_only"
+        value="1"
+        {% if open_only %}checked{% endif %}
+        onchange="this.form.submit()"
+      />
+      Open Now Only
+    </label>
+
+    <select name="sort" class="select select-inline" onchange="this.form.submit()">
+      <option value="rating" {% if sort == 'rating' %}selected{% endif %}>Top Rated</option>
+      <option value="delivery_time" {% if sort == 'delivery_time' %}selected{% endif %}>Fastest Delivery</option>
+      <option value="delivery_fee" {% if sort == 'delivery_fee' %}selected{% endif %}>Lowest Delivery Fee</option>
+    </select>
+  </form>
+</div>
+
+{% if not restaurants %}
+<div class="card card-pad" style="text-align:center;">
+  <h3 style="margin-top:0;">No restaurants match your filters</h3>
+  <p style="color:var(--text-muted);">Try clearing your search query or switching to All cuisines.</p>
+  <a href="{{ url_for('home_view') }}" class="btn btn-secondary">Reset Filters</a>
+</div>
+{% else %}
+<div class="grid-cards">
+  {% for rest in restaurants %}
+  {% set theme = cuisine_themes.get(rest.cuisine|lower, 'linear-gradient(135deg, #1f2937, #e23744)') %}
+  <a href="{{ url_for('restaurant_detail_view', restaurant_id=rest.id) }}" class="card restaurant-card">
+    <div class="cuisine-art" style="background: {{ theme }};">
+      <span class="cuisine-watermark">{{ rest.cuisine[:3]|upper }}</span>
+      <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">{{ rest.cuisine }}</span>
+      <span class="badge {{ 'badge-success' if rest.is_open else 'badge-danger' }}">
+        {{ 'Open Now' if rest.is_open else 'Closed' }}
+      </span>
+    </div>
+    <div class="restaurant-body">
+      <div class="restaurant-title-row">
+        <h3>{{ rest.name }}</h3>
+        <span class="rating-badge">&#9733; {{ "%.1f"|format(rest.rating) }}</span>
+      </div>
+      <p style="margin:0;font-size:0.88rem;color:var(--text-muted);flex:1;">
+        {{ rest.description or rest.address }}
+      </p>
+      <div class="meta-row">
+        <span>{{ rest.delivery_time_min }} min</span>
+        <span>${{ "%.2f"|format(rest.delivery_fee) }} fee</span>
+        <span>Min ${{ "%.0f"|format(rest.min_order) }}</span>
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

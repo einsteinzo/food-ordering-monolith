@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Your Cart — QuickBite{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Shopping Cart &amp; Checkout</h1>
+    {% if cart.restaurant %}
+    <p class="page-subtitle">Ordering from <strong>{{ cart.restaurant.name }}</strong></p>
+    {% endif %}
+  </div>
+  {% if cart.items %}
+  <form method="post" action="{{ url_for('cart_clear_view') }}" class="inline-form">
+    <button type="submit" class="btn btn-secondary btn-sm">Clear Cart</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if not cart.items %}
+<div class="card card-pad" style="text-align:center;">
+  <h3 style="margin-top:0;">Your cart is empty</h3>
+  <p style="color:var(--text-muted);">Browse local restaurants and add dishes to place an order.</p>
+  <a href="{{ url_for('home_view') }}" class="btn btn-primary">Browse Restaurants</a>
+</div>
+{% else %}
+{% set below_min = cart.subtotal < cart.restaurant.min_order %}
+{% if below_min %}
+<div class="alert alert-info">
+  Minimum order for <strong>{{ cart.restaurant.name }}</strong> is ${{ "%.2f"|format(cart.restaurant.min_order) }}.
+  Add ${{ "%.2f"|format(cart.restaurant.min_order - cart.subtotal) }} more to checkout.
+</div>
+{% endif %}
+
+<div class="split-layout" style="align-items:start;">
+  <div class="card card-pad">
+    <h3 style="margin-top:0;">Order Items</h3>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      {% for item in cart.items %}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+        <div style="flex:1;">
+          <strong>{{ item.name }}</strong>
+          <div style="font-size:0.84rem;color:var(--text-muted);">${{ "%.2f"|format(item.price) }} each</div>
+        </div>
+        <div class="qty-stepper">
+          <form method="post" action="{{ url_for('cart_update_view') }}">
+            <input type="hidden" name="menu_item_id" value="{{ item.id }}" />
+            <input type="hidden" name="delta" value="-1" />
+            <button type="submit">-</button>
+          </form>
+          <span>{{ item.quantity }}</span>
+          <form method="post" action="{{ url_for('cart_update_view') }}">
+            <input type="hidden" name="menu_item_id" value="{{ item.id }}" />
+            <input type="hidden" name="delta" value="1" />
+            <button type="submit">+</button>
+          </form>
+        </div>
+        <div style="min-width:64px;text-align:right;font-weight:700;">${{ "%.2f"|format(item.line_total) }}</div>
+        <form method="post" action="{{ url_for('cart_update_view') }}" class="inline-form">
+          <input type="hidden" name="menu_item_id" value="{{ item.id }}" />
+          <input type="hidden" name="action" value="remove" />
+          <button type="submit" class="btn btn-secondary btn-sm">Remove</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div style="margin-top:16px;display:flex;flex-direction:column;gap:6px;font-size:0.94rem;">
+      <div style="display:flex;justify-content:space-between;">
+        <span>Subtotal</span>
+        <span>${{ "%.2f"|format(cart.subtotal) }}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span>Delivery Fee</span>
+        <span>${{ "%.2f"|format(cart.delivery_fee) }}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span>Tax (8%)</span>
+        <span>${{ "%.2f"|format(cart.tax) }}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-weight:800;font-size:1.1rem;padding-top:8px;border-top:1px solid var(--border);">
+        <span>Total</span>
+        <span>${{ "%.2f"|format(cart.total) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card card-pad">
+    <h3 style="margin-top:0;">Delivery &amp; Payment</h3>
+    {% if not current_user %}
+    <div class="alert alert-info">Sign in as a Customer to complete your order.</div>
+    <a href="{{ url_for('login_view') }}" class="btn btn-primary" style="width:100%;">Sign In to Checkout</a>
+    {% else %}
+    <form method="post" action="{{ url_for('checkout_view') }}" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="field">
+        <label>Delivery Address</label>
+        <input
+          class="input"
+          name="delivery_address"
+          required
+          value="{{ current_user.address }}"
+          placeholder="Street, apartment, landmark..."
+        />
+      </div>
+      <div class="field">
+        <label>Contact Phone</label>
+        <input class="input" name="contact_phone" value="{{ current_user.phone }}" placeholder="+1 555-0199" />
+      </div>
+      <div class="field">
+        <label>Kitchen / Delivery Notes</label>
+        <input class="input" name="notes" placeholder="Extra sauce, ring bell twice..." />
+      </div>
+      <div class="field">
+        <label>Payment Method</label>
+        <select class="select" name="payment_method">
+          <option value="online">Pay Online (Instant Card / Digital Payment)</option>
+          <option value="cod">Cash on Delivery (Pay Rider at Door)</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" {% if below_min %}disabled{% endif %}>
+        Place Order &bull; ${{ "%.2f"|format(cart.total) }}
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

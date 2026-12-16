@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}Restaurant Studio — QuickBite{% endblock %}
+
+{% block extra_head %}
+<meta http-equiv="refresh" content="15" />
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Restaurant Studio</h1>
+    <p class="page-subtitle">Manage incoming kitchen orders, update dishes, and control store availability.</p>
+  </div>
+
+  <div class="controls-row">
+    {% if restaurants %}
+    <form method="get" action="{{ url_for('restaurant_dashboard_view') }}" class="inline-form">
+      <select name="restaurant_id" class="select select-inline" onchange="this.form.submit()">
+        {% for r in restaurants %}
+        <option value="{{ r.id }}" {% if active_restaurant and r.id == active_restaurant.id %}selected{% endif %}>
+          {{ r.name }} ({{ r.cuisine }})
+        </option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+    <a href="{{ url_for('restaurant_dashboard_view', restaurant_id=active_restaurant.id if active_restaurant else '') }}" class="btn btn-secondary btn-sm">Refresh</a>
+  </div>
+</div>
+
+<details class="card card-pad" style="margin-bottom:22px;" {% if not active_restaurant %}open{% endif %}>
+  <summary style="font-weight:700;cursor:pointer;">+ Register a New Kitchen</summary>
+  <form method="post" action="{{ url_for('create_restaurant_view') }}" class="form-grid" style="margin-top:16px;">
+    <div class="field">
+      <label>Restaurant Name</label>
+      <input class="input" name="name" required />
+    </div>
+    <div class="field">
+      <label>Cuisine</label>
+      <input class="input" name="cuisine" required placeholder="Italian, Indian, Burgers..." />
+    </div>
+    <div class="field">
+      <label>Address</label>
+      <input class="input" name="address" required />
+    </div>
+    <div class="field">
+      <label>Delivery Fee ($)</label>
+      <input class="input" type="number" step="0.01" name="delivery_fee" value="2.49" />
+    </div>
+    <div class="field" style="grid-column:1 / -1;">
+      <label>Description</label>
+      <input class="input" name="description" />
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary">Save Restaurant</button>
+    </div>
+  </form>
+</details>
+
+{% if active_restaurant %}
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Store Status</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px;">
+      <span class="badge {{ 'badge-success' if active_restaurant.is_open else 'badge-danger' }}">
+        {{ 'Accepting Orders' if active_restaurant.is_open else 'Closed' }}
+      </span>
+      <form method="post" action="{{ url_for('toggle_restaurant_open_view', restaurant_id=active_restaurant.id) }}" class="inline-form">
+        <button type="submit" class="btn btn-secondary btn-sm">
+          {{ 'Close Store' if active_restaurant.is_open else 'Open Store' }}
+        </button>
+      </form>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Active Queue</div>
+    <div class="kpi-value">{{ active_queue_count }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Orders</div>
+    <div class="kpi-value">{{ orders|length }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Menu Dishes</div>
+    <div class="kpi-value">{{ menu_items|length }}</div>
+  </div>
+</div>
+
+<h2 style="margin-top:0;">Incoming Orders ({{ orders|length }})</h2>
+<div style="display:flex;flex-direction:column;gap:14px;margin-bottom:32px;">
+  {% if not orders %}
+  <div class="card card-pad">No orders received for this restaurant yet.</div>
+  {% else %}
+  {% for order in orders %}
+  <div class="card card-pad">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong>{{ order.order_number }}</strong>
+          <span class="badge {{ 'badge-success' if order.status == 'delivered' else 'badge-danger' if order.status == 'rejected' else 'badge-neutral' if order.status == 'cancelled' else 'badge-warning' if order.status in ['preparing', 'ready_for_pickup'] else 'badge-info' }}">
+            {{ order.status.replace('_', ' ')|title }}
+          </span>
+          <span class="badge {{ 'badge-success' if order.payment_status == 'paid' else 'badge-neutral' if order.payment_status == 'refunded' else 'badge-warning' }}">
+            {{ 'Online' if order.payment_method == 'online' else 'COD' }} &bull; {{ order.payment_status|upper }}
+          </span>
+        </div>
+        <div style="font-size:0.86rem;color:var(--text-muted);margin-top:4px;">
+          Customer: {{ order.customer_name }} &bull; {{ order.delivery_address }}
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <strong style="margin-right:8px;">${{ "%.2f"|format(order.total_amount) }}</strong>
+
+        {% if order.status == 'placed' %}
+        <form method="post" action="{{ url_for('restaurant_order_status_view', order_id=order.id) }}" class="inline-form">
+          <input type="hidden" name="status" value="accepted" />
+          <button type="submit" class="btn btn-success btn-sm">Accept</button>
+        </form>
+        <form method="post" action="{{ url_for('restaurant_order_status_view', order_id=order.id) }}" class="inline-form">
+          <input type="hidden" name="status" value="rejected" />
+          <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+        </form>
+        {% elif order.status == 'accepted' %}
+        <form method="post" action="{{ url_for('restaurant_order_status_view', order_id=order.id) }}" class="inline-form">
+          <input type="hidden" name="status" value="preparing" />
+          <button type="submit" class="btn btn-primary btn-sm">Start Preparing</button>
+        </form>
+        {% elif order.status == 'preparing' %}
+        <form method="post" action="{{ url_for('restaurant_order_status_view', order_id=order.id) }}" class="inline-form">
+          <input type="hidden" name="status" value="ready_for_pickup" />
+          <button type="submit" class="btn btn-success btn-sm">Mark Ready for Pickup</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="margin-top:10px;font-size:0.88rem;color:var(--text-muted);">
+      {% for i in order['items'] %}{{ i.quantity }}x {{ i.name }}{% if not loop.last %} &bull; {% endif %}{% endfor %}
+      {% if order.notes %} — Note: "{{ order.notes }}"{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+
+<h2>Menu Management ({{ menu_items|length }})</h2>
+<div class="split-layout" style="align-items:start;">
+  <div class="card card-pad">
+    <h3 style="margin-top:0;">{{ 'Edit Menu Item' if edit_item else 'Add Menu Item' }}</h3>
+    <form
+      method="post"
+      action="{{ url_for('edit_menu_item_view', item_id=edit_item.id) if edit_item else url_for('add_menu_item_view', restaurant_id=active_restaurant.id) }}"
+      style="display:flex;flex-direction:column;gap:12px;"
+    >
+      <div class="field">
+        <label>Dish Name</label>
+        <input class="input" name="name" required value="{{ edit_item.name if edit_item else '' }}" />
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Price ($)</label>
+          <input class="input" type="number" step="0.01" min="0" name="price" required value="{{ edit_item.price if edit_item else '' }}" />
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select class="select" name="category">
+            {% for cat in ['Starters', 'Mains', 'Sides', 'Drinks', 'Desserts'] %}
+            <option value="{{ cat }}" {% if edit_item and edit_item.category == cat %}selected{% elif not edit_item and cat == 'Mains' %}selected{% endif %}>
+              {{ cat }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Description</label>
+        <textarea class="textarea" rows="2" name="description">{{ edit_item.description if edit_item else '' }}</textarea>
+      </div>
+      <div style="display:flex;gap:16px;">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.9rem;">
+          <input type="checkbox" name="is_veg" value="1" {% if edit_item and edit_item.is_veg %}checked{% endif %} />
+          Vegetarian
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.9rem;">
+          <input type="checkbox" name="is_available" value="1" {% if not edit_item or edit_item.is_available %}checked{% endif %} />
+          In Stock
+        </label>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="submit" class="btn btn-primary">{{ 'Update Dish' if edit_item else 'Add Dish' }}</button>
+        {% if edit_item %}
+        <a href="{{ url_for('restaurant_dashboard_view', restaurant_id=active_restaurant.id) }}" class="btn btn-secondary">Cancel</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="card card-pad">
+    <h3 style="margin-top:0;">Current Menu ({{ menu_items|length }})</h3>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for item in menu_items %}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--border);flex-wrap:wrap;">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="veg-dot {{ '' if item.is_veg else 'nonveg' }}"></span>
+            <strong>{{ item.name }}</strong>
+            <span class="badge badge-neutral">{{ item.category }}</span>
+          </div>
+          <small style="color:var(--text-muted);">
+            ${{ "%.2f"|format(item.price) }} &bull; {{ 'Available' if item.is_available else 'Sold Out' }}
+          </small>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <form method="post" action="{{ url_for('toggle_menu_item_view', item_id=item.id) }}" class="inline-form">
+            <button type="submit" class="btn btn-secondary btn-sm">
+              {{ 'Mark Sold Out' if item.is_available else 'Enable' }}
+            </button>
+          </form>
+          <a href="{{ url_for('restaurant_dashboard_view', restaurant_id=active_restaurant.id, edit_item_id=item.id) }}" class="btn btn-secondary btn-sm">
+            Edit
+          </a>
+          <form method="post" action="{{ url_for('delete_menu_item_view', item_id=item.id) }}" class="inline-form">
+            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

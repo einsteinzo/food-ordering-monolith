@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Delivery Hub — QuickBite{% endblock %}
+
+{% block extra_head %}
+<meta http-equiv="refresh" content="12" />
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Delivery Partner Hub</h1>
+    <p class="page-subtitle">Claim ready-for-pickup orders and mark completed deliveries.</p>
+  </div>
+  <div class="controls-row">
+    <form method="post" action="{{ url_for('toggle_delivery_availability_view') }}" class="inline-form">
+      <button type="submit" class="btn {{ 'btn-success' if current_user.is_available else 'btn-secondary' }}">
+        {{ 'Online & Accepting' if current_user.is_available else 'Offline — Go Online' }}
+      </button>
+    </form>
+    <a href="{{ url_for('delivery_dashboard_view') }}" class="btn btn-secondary btn-sm">Refresh</a>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Available Pickups</div>
+    <div class="kpi-value">{{ available_jobs|length }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Active Deliveries</div>
+    <div class="kpi-value">{{ active_deliveries|length }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Completed Deliveries</div>
+    <div class="kpi-value">{{ completed_deliveries|length }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Vehicle</div>
+    <div class="kpi-value" style="font-size:1.25rem;">{{ current_user.vehicle_type }}</div>
+  </div>
+</div>
+
+<div class="split-layout" style="align-items:start;">
+  <div>
+    <h2 style="margin-top:0;">Available Jobs ({{ available_jobs|length }})</h2>
+    {% if not available_jobs %}
+    <div class="card card-pad" style="color:var(--text-muted);">
+      No orders waiting for pickup right now.
+    </div>
+    {% else %}
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      {% for order in available_jobs %}
+      <div class="card card-pad">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <strong>{{ order.order_number }}</strong>
+          <span class="badge {{ 'badge-success' if order.payment_status == 'paid' else 'badge-warning' }}">
+            {{ 'Online' if order.payment_method == 'online' else 'COD' }} &bull; {{ order.payment_status|upper }}
+          </span>
+        </div>
+        <div style="margin-top:8px;font-size:0.9rem;">
+          <div><strong>Pickup:</strong> {{ order.restaurant_name }} ({{ order.restaurant_address }})</div>
+          <div style="margin-top:4px;"><strong>Drop-off:</strong> {{ order.delivery_address }}</div>
+          <div style="margin-top:4px;color:var(--text-muted);">
+            {{ order['items']|length }} item(s) &bull; Order Total ${{ "%.2f"|format(order.total_amount) }}
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('accept_delivery_job_view', order_id=order.id) }}" style="margin-top:12px;">
+          <button type="submit" class="btn btn-primary" style="width:100%;" {% if not current_user.is_available %}disabled{% endif %}>
+            Accept &amp; Pick Up
+          </button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <h2 style="margin-top:0;">My Active Deliveries ({{ active_deliveries|length }})</h2>
+    {% if not active_deliveries %}
+    <div class="card card-pad" style="color:var(--text-muted);margin-bottom:20px;">
+      You have no active deliveries in progress.
+    </div>
+    {% else %}
+    <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:24px;">
+      {% for order in active_deliveries %}
+      <div class="card card-pad" style="border-color:var(--primary);">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>{{ order.order_number }}</strong>
+          <span class="badge badge-info">Out for Delivery</span>
+        </div>
+        <div style="margin-top:8px;font-size:0.9rem;display:flex;flex-direction:column;gap:5px;">
+          <div><strong>From:</strong> {{ order.restaurant_name }}</div>
+          <div><strong>To:</strong> {{ order.customer_name }} — {{ order.delivery_address }}</div>
+          {% if order.contact_phone or order.customer_phone %}
+          <div style="color:var(--text-muted);">Phone: {{ order.contact_phone or order.customer_phone }}</div>
+          {% endif %}
+          {% if order.payment_method == 'cod' and order.payment_status == 'pending' %}
+          <div class="alert alert-info" style="margin:6px 0 0;">
+            Collect <strong>${{ "%.2f"|format(order.total_amount) }}</strong> Cash on Delivery
+          </div>
+          {% endif %}
+        </div>
+        <form method="post" action="{{ url_for('complete_delivery_job_view', order_id=order.id) }}" style="margin-top:12px;">
+          <button type="submit" class="btn btn-success" style="width:100%;">Mark as Delivered</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <h3>Completed History ({{ completed_deliveries|length }})</h3>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for order in completed_deliveries %}
+      <div class="card card-pad" style="padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <strong>{{ order.order_number }}</strong> — {{ order.restaurant_name }}
+            <div style="font-size:0.82rem;color:var(--text-muted);">{{ order.delivery_address }}</div>
+          </div>
+          <div style="text-align:right;">
+            <span class="badge badge-success">Delivered</span>
+            <div style="font-size:0.84rem;font-weight:700;margin-top:4px;">${{ "%.2f"|format(order.total_amount) }}</div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

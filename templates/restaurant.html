@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ restaurant.name }} — QuickBite{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:16px;">
+  <a href="{{ url_for('home_view') }}" class="btn btn-secondary btn-sm">&larr; All Restaurants</a>
+</div>
+
+{% set theme = cuisine_themes.get(restaurant.cuisine|lower, 'linear-gradient(135deg, #1f2937, #e23744)') %}
+<div class="card" style="margin-bottom:24px;">
+  <div class="cuisine-art" style="background: {{ theme }};">
+    <span class="cuisine-watermark">{{ restaurant.cuisine[:3]|upper }}</span>
+    <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">{{ restaurant.cuisine }}</span>
+    <span class="badge {{ 'badge-success' if restaurant.is_open else 'badge-danger' }}">
+      {{ 'Open Now' if restaurant.is_open else 'Closed' }}
+    </span>
+  </div>
+  <div class="card-pad">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
+      <div>
+        <h1 class="page-title">{{ restaurant.name }}</h1>
+        <p class="page-subtitle">{{ restaurant.description }}</p>
+      </div>
+      <span class="rating-badge" style="font-size:0.95rem;padding:6px 12px;">
+        &#9733; {{ "%.1f"|format(restaurant.rating) }}
+      </span>
+    </div>
+    <div class="meta-row" style="margin-top:14px;">
+      <span>{{ restaurant.address }}</span>
+      <span>{{ restaurant.delivery_time_min }} min delivery</span>
+      <span>${{ "%.2f"|format(restaurant.delivery_fee) }} delivery fee</span>
+      <span>Min order ${{ "%.2f"|format(restaurant.min_order) }}</span>
+    </div>
+  </div>
+</div>
+
+{% if not restaurant.is_open %}
+<div class="alert alert-error">This kitchen is currently closed and not accepting new orders.</div>
+{% endif %}
+
+{% if cart.restaurant and cart.restaurant.id != restaurant.id and cart.item_count > 0 %}
+<div class="alert alert-info">
+  Your cart currently holds items from <strong>{{ cart.restaurant.name }}</strong>. Adding a dish
+  here will start a new cart for <strong>{{ restaurant.name }}</strong>.
+</div>
+{% endif %}
+
+<div class="filter-bar">
+  <div class="chip-row">
+    <a
+      href="{{ url_for('restaurant_detail_view', restaurant_id=restaurant.id, category='All', veg_only='1' if veg_only else '', q=q) }}"
+      class="chip {% if selected_category == 'All' %}active{% endif %}"
+    >
+      All
+    </a>
+    {% for cat in categories %}
+    <a
+      href="{{ url_for('restaurant_detail_view', restaurant_id=restaurant.id, category=cat, veg_only='1' if veg_only else '', q=q) }}"
+      class="chip {% if selected_category == cat %}active{% endif %}"
+    >
+      {{ cat }}
+    </a>
+    {% endfor %}
+  </div>
+
+  <form method="get" action="{{ url_for('restaurant_detail_view', restaurant_id=restaurant.id) }}" class="controls-row">
+    <input type="hidden" name="category" value="{{ selected_category }}" />
+    <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:0.9rem;cursor:pointer;">
+      <input type="checkbox" name="veg_only" value="1" {% if veg_only %}checked{% endif %} onchange="this.form.submit()" />
+      Veg Only
+    </label>
+    <input class="input" style="width:200px;" name="q" value="{{ q }}" placeholder="Search menu..." />
+    <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+  </form>
+</div>
+
+<div class="menu-grid">
+  {% for item in items %}
+  {% set qty = qty_map.get(item.id, 0) %}
+  <div class="card menu-item-card">
+    <div style="flex:1;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <span class="veg-dot {{ '' if item.is_veg else 'nonveg' }}"></span>
+        <strong style="font-size:1.02rem;">{{ item.name }}</strong>
+      </div>
+      <p style="margin:0 0 8px;font-size:0.86rem;color:var(--text-muted);">{{ item.description }}</p>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-weight:800;">${{ "%.2f"|format(item.price) }}</span>
+        <span class="badge badge-neutral">{{ item.category }}</span>
+        {% if not item.is_available %}
+        <span class="badge badge-danger">Sold Out</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div>
+      {% if not restaurant.is_open or not item.is_available %}
+      <button type="button" class="btn btn-secondary btn-sm" disabled>Unavailable</button>
+      {% elif qty > 0 %}
+      <div class="qty-stepper">
+        <form method="post" action="{{ url_for('cart_update_view') }}">
+          <input type="hidden" name="menu_item_id" value="{{ item.id }}" />
+          <input type="hidden" name="delta" value="-1" />
+          <input type="hidden" name="next" value="{{ request.full_path }}" />
+          <button type="submit">-</button>
+        </form>
+        <span>{{ qty }}</span>
+        <form method="post" action="{{ url_for('cart_update_view') }}">
+          <input type="hidden" name="menu_item_id" value="{{ item.id }}" />
+          <input type="hidden" name="delta" value="1" />
+          <input type="hidden" name="next" value="{{ request.full_path }}" />
+          <button type="submit">+</button>
+        </form>
+      </div>
+      {% else %}
+      <form method="post" action="{{ url_for('cart_add_view') }}" class="inline-form">
+        <input type="hidden" name="restaurant_id" value="{{ restaurant.id }}" />
+        <input type="hidden" name="menu_item_id" value="{{ item.id }}" />
+        <input type="hidden" name="next" value="{{ request.full_path }}" />
+        <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if cart.item_count > 0 %}
+<div class="sticky-cart-bar">
+  <div>
+    <strong>{{ cart.item_count }} {{ 'item' if cart.item_count == 1 else 'items' }} &bull; ${{ "%.2f"|format(cart.subtotal) }}</strong>
+    <div style="font-size:0.8rem;opacity:0.78;">From {{ cart.restaurant.name }}</div>
+  </div>
+  <a href="{{ url_for('cart_view') }}" class="btn btn-primary btn-sm">View Cart &amp; Checkout</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Track Orders — QuickBite{% endblock %}
+
+{% block extra_head %}
+<meta http-equiv="refresh" content="12" />
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Live Order Tracking</h1>
+    <p class="page-subtitle">Automatically refreshes every 12 seconds with kitchen and rider updates.</p>
+  </div>
+  <a href="{{ url_for('orders_view') }}" class="btn btn-secondary">Refresh Now</a>
+</div>
+
+{% if not orders %}
+<div class="card card-pad" style="text-align:center;">
+  <h3 style="margin-top:0;">No orders placed yet</h3>
+  <p style="color:var(--text-muted);">Browse local restaurants and place your first order!</p>
+  <a href="{{ url_for('home_view') }}" class="btn btn-primary">Browse Restaurants</a>
+</div>
+{% else %}
+<div style="display:flex;flex-direction:column;gap:18px;">
+  {% for order in orders %}
+  {% set step_keys = ['placed', 'accepted', 'preparing', 'ready_for_pickup', 'out_for_delivery', 'delivered'] %}
+  {% set current_idx = step_keys.index(order.status) if order.status in step_keys else -1 %}
+  <div class="card card-pad">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong style="font-size:1.1rem;">{{ order.order_number }}</strong>
+          <span class="badge {{ 'badge-success' if order.status == 'delivered' else 'badge-danger' if order.status == 'rejected' else 'badge-neutral' if order.status == 'cancelled' else 'badge-warning' if order.status in ['preparing', 'ready_for_pickup'] else 'badge-info' }}">
+            {{ order.status.replace('_', ' ')|title }}
+          </span>
+          <span class="badge {{ 'badge-success' if order.payment_status == 'paid' else 'badge-neutral' if order.payment_status == 'refunded' else 'badge-warning' }}">
+            {{ 'Online' if order.payment_method == 'online' else 'COD' }} &bull; {{ order.payment_status|upper }}
+          </span>
+        </div>
+        <div style="color:var(--text-muted);font-size:0.88rem;margin-top:4px;">
+          {{ order.restaurant_name }} &bull; Placed {{ order.created_at }}
+        </div>
+      </div>
+
+      <div style="text-align:right;">
+        <div style="font-size:1.2rem;font-weight:800;">${{ "%.2f"|format(order.total_amount) }}</div>
+        {% if order.status == 'placed' %}
+        <form method="post" action="{{ url_for('cancel_order_view', order_id=order.id) }}" style="margin-top:6px;">
+          <button type="submit" class="btn btn-danger btn-sm">Cancel Order</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if order.status in ['rejected', 'cancelled'] %}
+    <div class="alert alert-error">
+      This order was <strong>{{ order.status }}</strong>.
+      {% if order.history %}{{ order.history[-1].note }}{% endif %}
+    </div>
+    {% else %}
+    <div class="timeline">
+      {% for step_key, step_label in order_steps %}
+      {% set idx = loop.index0 %}
+      {% set is_done = (idx < current_idx) or (order.status == 'delivered') %}
+      {% set is_current = (idx == current_idx) and (order.status != 'delivered') %}
+      <div class="timeline-step {{ 'done' if is_done else '' }} {{ 'current' if is_current else '' }}">
+        <div class="timeline-dot">{{ '&#10003;'|safe if is_done else loop.index }}</div>
+        <div class="timeline-label">{{ step_label }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if order.history %}
+    <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:var(--text-muted);">
+      {% for h in order.history %}
+      <div style="display:flex;justify-content:space-between;gap:12px;">
+        <span><strong style="color:var(--text);">{{ h.status.replace('_', ' ') }}</strong> — {{ h.note }}</span>
+        <span>{{ h.created_at }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;font-size:0.88rem;">
+      <div>
+        <strong>Items</strong>
+        <ul style="margin:6px 0 0;padding-left:18px;">
+          {% for item in order['items'] %}
+          <li>{{ item.quantity }}x {{ item.name }} — ${{ "%.2f"|format(item.price * item.quantity) }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <strong>Delivery Address</strong>
+        <div style="margin-top:6px;color:var(--text-muted);">{{ order.delivery_address }}</div>
+        {% if order.notes %}
+        <div style="margin-top:6px;color:var(--text-muted);">Note: {{ order.notes }}</div>
+        {% endif %}
+      </div>
+      <div>
+        <strong>Delivery Partner</strong>
+        <div style="margin-top:6px;color:var(--text-muted);">
+          {% if order.rider_name %}
+          {{ order.rider_name }} ({{ order.rider_vehicle }}) &bull; {{ order.rider_phone }}
+          {% else %}
+          Waiting for rider assignment once kitchen finishes prep
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

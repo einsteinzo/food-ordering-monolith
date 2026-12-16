@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    {% block extra_head %}{% endblock %}
+    <title>{% block title %}QuickBite — Online Food Delivery{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <header class="navbar">
+      <div class="container navbar-inner">
+        <a href="{{ url_for('home_view') }}" class="brand">
+          <span class="brand-mark">QB</span>
+          <span>QuickBite</span>
+        </a>
+
+        <nav class="nav-links">
+          <a
+            href="{{ url_for('home_view') }}"
+            class="nav-link {% if request.endpoint == 'home_view' %}active{% endif %}"
+          >
+            Restaurants
+          </a>
+
+          {% if not current_user or current_user.role == 'customer' %}
+          <a
+            href="{{ url_for('orders_view') }}"
+            class="nav-link {% if request.endpoint == 'orders_view' %}active{% endif %}"
+          >
+            Track Orders
+          </a>
+          {% endif %}
+
+          {% if current_user and current_user.role == 'restaurant' %}
+          <a
+            href="{{ url_for('restaurant_dashboard_view') }}"
+            class="nav-link {% if request.endpoint == 'restaurant_dashboard_view' %}active{% endif %}"
+          >
+            Restaurant Studio
+          </a>
+          {% endif %}
+
+          {% if current_user and current_user.role == 'delivery' %}
+          <a
+            href="{{ url_for('delivery_dashboard_view') }}"
+            class="nav-link {% if request.endpoint == 'delivery_dashboard_view' %}active{% endif %}"
+          >
+            Delivery Hub
+          </a>
+          {% endif %}
+
+          {% if current_user and current_user.role == 'admin' %}
+          <a
+            href="{{ url_for('admin_dashboard_view') }}"
+            class="nav-link {% if request.endpoint == 'admin_dashboard_view' %}active{% endif %}"
+          >
+            Admin Console
+          </a>
+          {% endif %}
+        </nav>
+
+        <div class="nav-actions">
+          {% if not current_user or current_user.role == 'customer' %}
+          <a href="{{ url_for('cart_view') }}" class="btn btn-secondary btn-sm">
+            Cart
+            {% if cart_count > 0 %}
+            <span class="cart-count-badge">{{ cart_count }}</span>
+            {% endif %}
+          </a>
+          {% endif %}
+
+          {% if current_user %}
+          <div class="user-pill">
+            <span>{{ current_user.name.split(' ')[0] }}</span>
+            <span class="role-tag">{{ current_user.role }}</span>
+          </div>
+          <form method="post" action="{{ url_for('logout_view') }}" class="inline-form">
+            <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+          </form>
+          {% else %}
+          <a href="{{ url_for('login_view') }}" class="btn btn-primary btn-sm">Sign In</a>
+          {% endif %}
+        </div>
+      </div>
+    </header>
+
+    <main class="page container">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['error', 'success', 'info'] else 'info' }}">
+              {{ msg }}
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

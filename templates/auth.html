@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Sign In' if mode == 'login' else 'Create Account' }} — QuickBite{% endblock %}
+
+{% block content %}
+<div class="split-layout" style="align-items:start;max-width:960px;margin:0 auto;">
+  <div class="card card-pad">
+    <div style="display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:18px;padding-bottom:10px;">
+      <a href="{{ url_for('login_view') }}" class="btn btn-sm {{ 'btn-primary' if mode == 'login' else 'btn-secondary' }}">
+        Sign In
+      </a>
+      <a href="{{ url_for('register_view') }}" class="btn btn-sm {{ 'btn-primary' if mode == 'register' else 'btn-secondary' }}">
+        Create Account
+      </a>
+    </div>
+
+    <form method="post" action="{{ url_for('login_view') if mode == 'login' else url_for('register_view') }}" style="display:flex;flex-direction:column;gap:14px;">
+      {% if mode == 'register' %}
+      <div class="field">
+        <label>Full Name</label>
+        <input class="input" name="name" required placeholder="Jordan Lee" />
+      </div>
+      <div class="field">
+        <label>Account Role</label>
+        <select class="select" name="role">
+          <option value="customer">Customer</option>
+          <option value="restaurant">Restaurant Partner</option>
+          <option value="delivery">Delivery Partner</option>
+        </select>
+      </div>
+      {% endif %}
+
+      <div class="field">
+        <label>Email Address</label>
+        <input class="input" type="email" name="email" required placeholder="you@example.com" />
+      </div>
+
+      <div class="field">
+        <label>Password</label>
+        <input class="input" type="password" name="password" required minlength="6" placeholder="At least 6 characters" />
+      </div>
+
+      {% if mode == 'register' %}
+      <div class="field">
+        <label>Phone Number</label>
+        <input class="input" name="phone" placeholder="+1 555-0140" />
+      </div>
+      <div class="field">
+        <label>Default Address / Delivery Zone</label>
+        <input class="input" name="address" placeholder="123 Main St" />
+      </div>
+      <div class="field">
+        <label>Vehicle Type (for Delivery Partners)</label>
+        <select class="select" name="vehicle_type">
+          <option value="Electric Scooter">Electric Scooter</option>
+          <option value="Bicycle">Bicycle</option>
+          <option value="Motorcycle">Motorcycle</option>
+          <option value="Car">Car</option>
+        </select>
+      </div>
+      {% endif %}
+
+      <button type="submit" class="btn btn-primary">
+        {{ 'Sign In to QuickBite' if mode == 'login' else 'Create QuickBite Account' }}
+      </button>
+    </form>
+  </div>
+
+  <div class="card card-pad">
+    <h2 style="margin-top:0;font-size:1.25rem;">Instant Demo Access</h2>
+    <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0;">
+      Jump straight into any role using pre-seeded demo accounts (password: <code>Password123!</code>).
+    </p>
+
+    {% set demos = [
+      ('Customer', 'alice@quickbite.demo', 'Browse, cart & track orders'),
+      ('Restaurant', 'mario@quickbite.demo', 'Manage menus & incoming orders'),
+      ('Delivery Partner', 'rider1@quickbite.demo', 'Accept jobs & mark delivered'),
+      ('Administrator', 'admin@quickbite.demo', 'Platform reports & moderation')
+    ] %}
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for label, demo_email, hint in demos %}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);">
+        <div>
+          <strong>{{ label }}</strong>
+          <div style="font-size:0.82rem;color:var(--text-muted);">{{ demo_email }} — {{ hint }}</div>
+        </div>
+        <form method="post" action="{{ url_for('login_view') }}" class="inline-form">
+          <input type="hidden" name="email" value="{{ demo_email }}" />
+          <input type="hidden" name="password" value="Password123!" />
+          <button type="submit" class="btn btn-secondary btn-sm">Use</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
